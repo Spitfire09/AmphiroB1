@@ -1,1 +1,40 @@
-# AmphiroB1
+# Amphiro Local
+
+Standalone, Danish, local-first PWA for the Amphiro B1 Connect. No account, server, analytics, or cloud sync is used for measurements. The app can be used in synthetic demo mode without the physical shower; real Bluetooth behaviour remains unverified until hardware is available.
+
+## Run locally
+
+Requires Node.js 22.12+ and npm.
+
+```sh
+cd web
+npm ci
+npm test
+npm run build
+npm run dev -- --host 0.0.0.0
+```
+
+Open the Vite URL in Chrome. Demo and local history work on localhost. Web Bluetooth requires a supported Chrome browser and a secure context (HTTPS or localhost). Static production files are in `web/dist/`; serve that directory over HTTPS to install the PWA. No runtime network requests or external font/CDN dependencies are required.
+
+## What is implemented
+
+- Synthetic demo stream, responsive live dashboard, seven-day totals for records with known observation time.
+- IndexedDB storage, monotonic live updates, final-history precedence, configurable DKK water/energy prices.
+- Danish semicolon CSV and versioned JSON backup/restore.
+- Isolated, tested B1 protocol module with AES-128 block encryption via pinned `@noble/ciphers`; synthetic protocol tests only.
+- Optional Web Bluetooth GATT connection, MAC read with manual fallback, optional in-memory pairing code, live advertisement decoding and an explicitly experimental, read-only `0x22` history request.
+- Offline app shell and PWA manifest.
+
+## Important limitations
+
+- Four captured advertisements, Node reference tests (8/8), and Java reference tests passed offline before web implementation. Real captures, the device MAC, original APK, and screenshots are not included in this repository.
+- BLE advertisement discovery and GATT history have not been tested on hardware. Chrome may hide the device's rotating manufacturer identifiers; no live data is fabricated when permissions or APIs are unavailable.
+- The browser chooser currently targets the documented `amphiro_b1` name and parses its live layout. Older unnamed B1 firmware may use a different live packet layout and is not supported.
+- History requests need a user-supplied prior shower ID and may time out or return partial data. No historical timestamp or duration is inferred.
+- Background Bluetooth is not provided by a PWA. If Chrome cannot expose live advertisements, use the preserved native Android alternative from the original handover material.
+- Prices are unset until configured. Historical energy is labelled as an estimate and remains unknown when source fields are missing or invalid.
+- Browser storage can be cleared or evicted. Export backups regularly; the backup can include a manually supplied device MAC as a local device identifier.
+- Records are keyed by device and shower ID. A device counter reset that reuses an existing ID may need manual backup/reconciliation; this edge case is not hardware-verified.
+- No Google Sheets integration is enabled. The VingateFuel archive is a reference for a possible future opt-in export, not a backend used by this offline app.
+
+See [docs/PROTOCOL.md](./docs/PROTOCOL.md), [docs/PWA-PLAN.md](./docs/PWA-PLAN.md), and [.github/copilot-instructions.md](./.github/copilot-instructions.md).

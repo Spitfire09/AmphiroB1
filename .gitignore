@@ -1,0 +1,12 @@
+node_modules/
+web/node_modules/
+web/dist/
+web/.vite/
+*.class
+out/
+
+# Private handover materials; never publish captures or original app assets.
+private-reference/
+fixtures/device-capture.json
+Amphiro-Copilot-Handover.zip
+VingateFuel-main.zip

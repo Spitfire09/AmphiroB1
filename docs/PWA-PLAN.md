@@ -1,0 +1,24 @@
+# PWA status and hardware test plan
+
+The implementation is a TypeScript/Vite static PWA under `web/`; there is no backend. It uses IndexedDB, a service-worker app shell, and a pinned AES block library. `web/` builds to static files suitable for HTTPS hosting.
+
+## Browser and data limitations
+
+- Web Bluetooth requires Chrome on a secure context. `watchAdvertisements()` is experimental and manufacturer-data permissions may not expose rotating company IDs; feature-detect and report failures, do not claim a live reading.
+- GATT MAC reading, the manual MAC fallback, in-memory pairing-code support, and encrypted history command `0x22` are implemented but not physically tested. History begins with a manually entered prior shower ID; do not assume any captured ID remains current.
+- The PWA operates only while open. A service worker cannot scan BLE in the background. iOS Safari is not a supported Bluetooth target.
+- Historical observation dates and durations remain unknown. Live values are monotonic, historical records supersede live records, and unknown energy remains null. Exported JSON may contain device identifiers and should be kept private.
+- Storage currently uses one record per device/shower-ID. A hardware counter reset or ID reuse can collide with an older record; do not assume reset/wraparound handling is verified.
+- Google Sheets is not connected. Keep local-only behavior until a separately requested and consented opt-in export is designed.
+
+## Deferred physical checklist
+
+1. Use Chrome on the target Samsung S23 over HTTPS; verify demo, reload persistence, offline shell, prices, CSV, backup, and restore first.
+2. With the device active, test the chooser, GATT MAC characteristic, manual MAC fallback, and disconnect/reconnect. Compare returned MAC bytes with a private local fixture.
+3. Check `watchAdvertisements()` support and which manufacturer-data IDs Chrome actually exposes. Compare decoded volume, temperature, flow, duration, and measured energy with the device display. Record browser/OS/firmware and permission outcomes.
+4. While connected, subscribe to RX before requesting one known prior ID with read-only `0x22`. Verify response framing, checksum, deduplication, timeout and partial result behavior against a known shower. Do not test any write command other than history retrieval.
+5. Confirm local storage and exports preserve unknown historical dates and measured/estimated energy provenance. Do not report the physical tests complete until performed.
+
+## Validation
+
+In `web/`, run `npm test` and `npm run build`. The development server is `npm run dev`; production files are built with `npm run build` and must be served from HTTPS for Bluetooth.
