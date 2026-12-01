@@ -16,6 +16,12 @@ npm run dev -- --host 0.0.0.0
 
 Open the Vite URL in Chrome. Demo and local history work on localhost. Web Bluetooth requires a supported Chrome browser and a secure context (HTTPS or localhost). Static production files are in `web/dist/`; serve that directory over HTTPS to install the PWA. No runtime network requests or external font/CDN dependencies are required.
 
+## GitHub Pages
+
+The `Deploy GitHub Pages` workflow tests and builds the app on pushes to `main` and deploys `web/dist`. In the repository's **Settings → Pages**, set the build and deployment source to **GitHub Actions**. After the first successful workflow run, the app is available at <https://spitfire09.github.io/AmphiroB1/>.
+
+Pages serves the app over HTTPS, but Web Bluetooth still depends on Chrome support and browser permissions. Data remains in the browser's local IndexedDB; it is not uploaded to GitHub Pages.
+
 ## What is implemented
 
 - Synthetic demo stream, responsive live dashboard, seven-day totals for records with known observation time.
