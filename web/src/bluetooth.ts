@@ -83,10 +83,8 @@ export class GattAdapter implements AmphiroAdapter {
   private key?: Uint8Array;
   private liveCallback?: (reading: Reading) => void;
   private advertisementHandler?: EventListener;
-  private disconnectedHandler?: EventListener;
   private currentKey: string | null = null;
   onStatus: (message: string) => void = () => undefined;
-  onDisconnected: () => void = () => undefined;
 
   get deviceKey(): string | null {
     return this.currentKey;
@@ -130,23 +128,11 @@ export class GattAdapter implements AmphiroAdapter {
       if (macReadError === undefined) this.onStatus("Enhedens MAC-adresse blev læst via GATT.");
     }
     this.currentKey = mac ?? `bluetooth:${device.id}`;
-    this.disconnectedHandler = () => {
-      if (this.device && this.advertisementHandler) {
-        this.device.removeEventListener("advertisementreceived", this.advertisementHandler);
-      }
-      this.device = undefined;
-      this.server = undefined;
-      this.key = undefined;
-      this.liveCallback = undefined;
-      this.advertisementHandler = undefined;
-      this.disconnectedHandler = undefined;
-      this.currentKey = null;
-      this.onDisconnected();
-    };
-    device.addEventListener("gattserverdisconnected", this.disconnectedHandler);
+    if (this.server.connected) this.server.disconnect();
+    this.server = undefined;
 
     if (!device.watchAdvertisements) {
-      throw new Error("Chrome mangler watchAdvertisements(); GATT er forbundet, men liveannoncering er ikke tilgængelig.");
+      throw new Error("Chrome mangler watchAdvertisements(); liveannoncering er ikke tilgængelig.");
     }
     this.liveCallback = onReading;
     this.advertisementHandler = (event: Event) => this.handleAdvertisement(event as AdvertisementEvent);
@@ -160,46 +146,62 @@ export class GattAdapter implements AmphiroAdapter {
       const reason = error instanceof Error ? error.message : "ukendt browserfejl";
       throw new Error(`Chrome tillod ikke læsning af annoncer (${reason}). Historik kan stadig afprøves via GATT.`);
     }
-    this.onStatus("GATT forbundet; venter på annoncer. Chrome kan begrænse adgang til producentdata.");
+    this.onStatus("GATT afbrudt; lytter efter liveannoncer. Chrome kan begrænse adgang til producentdata.");
   }
 
   async readHistory(startId: number, endId: number): Promise<Reading[]> {
-    if (!this.server?.connected || !this.device || !this.key) {
+    if (!this.device?.gatt || !this.key) {
       throw new Error("Forbind Amphiro via Bluetooth, før du henter historik.");
     }
+    const device = this.device;
+    const gatt = device.gatt;
+    if (!gatt) throw new Error("Den valgte enhed tilbyder ikke en GATT-forbindelse.");
+    const key = this.key;
     const nonce = crypto.getRandomValues(new Uint8Array(1))[0]!;
-    const command = createHistoryRequest(this.key, startId, endId, nonce);
-    const service = await this.server.getPrimaryService(SERIAL_SERVICE);
-    const rx = await service.getCharacteristic(RX_CHARACTERISTIC);
-    const tx = await service.getCharacteristic(TX_CHARACTERISTIC);
-    if (!tx.writeValueWithResponse) {
-      throw new Error("Browseren understøtter ikke bekræftet GATT-skrivning; historikkommandoen blev ikke sendt.");
+    const command = createHistoryRequest(key, startId, endId, nonce);
+    if (device.watchAdvertisements && this.advertisementHandler) {
+      device.removeEventListener("advertisementreceived", this.advertisementHandler);
+      device.unwatchAdvertisements?.();
+      this.advertisementHandler = undefined;
     }
-
+    let server: GattServer | undefined;
+    let rx: GattCharacteristic | undefined;
+    let handler: EventListener | undefined;
+    let disconnectHandler: EventListener | undefined;
+    let writeTimeout: number | undefined;
+    let responseTimeout: number | undefined;
     const expected = new Set(Array.from({ length: endId - startId + 1 }, (_, index) => startId + index));
     const received = new Map<number, Reading>();
     let finish!: () => void;
     const completed = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    const handler: EventListener = (event) => {
-      const value = (event.target as GattCharacteristic).value;
-      if (!value || !this.key) return;
-      const reading = decodePacket(
-        this.key,
-        new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
-      );
-      if (reading?.kind === "history" && expected.has(reading.id)) {
-        received.set(reading.id, reading);
-        if (received.size === expected.size) finish();
-      }
-    };
-
-    await rx.startNotifications();
-    rx.addEventListener("characteristicvaluechanged", handler);
-    let writeTimeout: number | undefined;
-    let responseTimeout: number | undefined;
     try {
+      server = await gatt.connect();
+      this.server = server;
+      const service = await server.getPrimaryService(SERIAL_SERVICE);
+      rx = await service.getCharacteristic(RX_CHARACTERISTIC);
+      const tx = await service.getCharacteristic(TX_CHARACTERISTIC);
+      if (!tx.writeValueWithResponse) {
+        throw new Error("Browseren understøtter ikke bekræftet GATT-skrivning; historikkommandoen blev ikke sendt.");
+      }
+
+      handler = (event) => {
+        const value = (event.target as GattCharacteristic).value;
+        if (!value) return;
+        const reading = decodePacket(
+          key,
+          new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
+        );
+        if (reading?.kind === "history" && expected.has(reading.id)) {
+          received.set(reading.id, reading);
+          if (received.size === expected.size) finish();
+        }
+      };
+      disconnectHandler = () => finish();
+      await rx.startNotifications();
+      rx.addEventListener("characteristicvaluechanged", handler);
+      device.addEventListener("gattserverdisconnected", disconnectHandler);
       await Promise.race([
         tx.writeValueWithResponse(command),
         new Promise<never>((_, reject) => {
@@ -216,8 +218,26 @@ export class GattAdapter implements AmphiroAdapter {
     } finally {
       if (writeTimeout !== undefined) window.clearTimeout(writeTimeout);
       if (responseTimeout !== undefined) window.clearTimeout(responseTimeout);
-      rx.removeEventListener("characteristicvaluechanged", handler);
-      await rx.stopNotifications();
+      if (disconnectHandler) device.removeEventListener("gattserverdisconnected", disconnectHandler);
+      if (rx && handler) rx.removeEventListener("characteristicvaluechanged", handler);
+      try {
+        if (server?.connected && rx) await rx.stopNotifications();
+      } finally {
+        if (server?.connected) server.disconnect();
+        if (this.server === server) this.server = undefined;
+        if (this.device === device && this.key && device.watchAdvertisements) {
+          this.advertisementHandler = (event: Event) => this.handleAdvertisement(event as AdvertisementEvent);
+          device.addEventListener("advertisementreceived", this.advertisementHandler);
+          try {
+            await device.watchAdvertisements();
+          } catch (error) {
+            device.removeEventListener("advertisementreceived", this.advertisementHandler);
+            this.advertisementHandler = undefined;
+            const reason = error instanceof Error ? error.message : "ukendt browserfejl";
+            this.onStatus(`Historikken blev hentet, men liveannoncer kunne ikke genstartes (${reason}).`);
+          }
+        }
+      }
     }
   }
 
@@ -226,16 +246,12 @@ export class GattAdapter implements AmphiroAdapter {
       this.device.removeEventListener("advertisementreceived", this.advertisementHandler);
       this.device.unwatchAdvertisements?.();
     }
-    if (this.device && this.disconnectedHandler) {
-      this.device.removeEventListener("gattserverdisconnected", this.disconnectedHandler);
-    }
     if (this.server?.connected) this.server.disconnect();
     this.device = undefined;
     this.server = undefined;
     this.key = undefined;
     this.liveCallback = undefined;
     this.advertisementHandler = undefined;
-    this.disconnectedHandler = undefined;
     this.currentKey = null;
   }
 

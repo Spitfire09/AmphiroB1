@@ -31,7 +31,7 @@ The footer shows the build ID. Each production build gets a new ID; GitHub Pages
 - IndexedDB storage, monotonic live updates, final-history precedence, configurable DKK water/energy prices.
 - Danish semicolon CSV and versioned JSON backup/restore.
 - Isolated, tested B1 protocol module with AES-128 block encryption via pinned `@noble/ciphers`; synthetic protocol tests only.
-- Optional Web Bluetooth GATT connection, MAC read with manual fallback, optional in-memory pairing code, live advertisement decoding and an explicitly experimental, read-only `0x22` history request.
+- Optional Web Bluetooth, MAC read with manual fallback, optional in-memory pairing code, and live advertisement decoding while GATT is disconnected. GATT reconnects only for the explicitly experimental, read-only `0x22` history request.
 - Offline app shell and PWA manifest.
 
 ## Important limitations
