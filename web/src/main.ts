@@ -1,4 +1,5 @@
 import { GattAdapter } from "./bluetooth";
+import { renderComparison, type ComparisonMetric } from "./comparison";
 import { calculateCost, isBackup, type Prices, type Shower } from "./domain";
 import { MockBleAdapter } from "./mock";
 import type { Reading } from "./protocol";
@@ -30,6 +31,14 @@ let showers: Shower[] = [];
 let activeAdapter: AmphiroAdapter | null = null;
 let activeOrigin: Shower["origin"] = "demo";
 let latestReading: Reading | null = null;
+let comparisonMetric: ComparisonMetric = "litres";
+
+for (const metric of ["litres", "energy", "cost"] as const) {
+  $(`chart-${metric}`).addEventListener("click", () => {
+    comparisonMetric = metric;
+    renderChart();
+  });
+}
 
 function showPage(page: "home" | "setup"): void {
   const isHome = page === "home";
@@ -111,11 +120,12 @@ function renderLive(): void {
 }
 
 function renderHistory(): void {
+  $("history-count").textContent = `${showers.length} gemte bade · alle vises`;
   const body = document.createDocumentFragment();
   if (showers.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 6;
+    cell.colSpan = 8;
     cell.className = "empty-state";
     cell.textContent = "Ingen gemte bade endnu.";
     row.append(cell);
@@ -128,7 +138,9 @@ function renderHistory(): void {
       : new Intl.DateTimeFormat("da-DK", { dateStyle: "medium", timeStyle: "short" }).format(new Date(shower.observedAt));
     const cost = calculateCost(shower.litres, shower.energyKwh, prices);
     const values = [
+      String(shower.id),
       date,
+      new Intl.DateTimeFormat("da-DK", { dateStyle: "medium", timeStyle: "short" }).format(new Date(shower.importedAt)),
       `${formatNumber(shower.litres)} L`,
       `${formatNumber(shower.tempC, 0)} °C`,
       shower.energyKwh === null
@@ -145,6 +157,13 @@ function renderHistory(): void {
     body.append(row);
   }
   historyRows.replaceChildren(body);
+}
+
+function renderChart(): void {
+  for (const metric of ["litres", "energy", "cost"] as const) {
+    $(`chart-${metric}`).setAttribute("aria-pressed", String(metric === comparisonMetric));
+  }
+  renderComparison($("shower-chart"), showers, prices, comparisonMetric);
 }
 
 function renderStatistics(): void {
@@ -168,6 +187,7 @@ function render(): void {
   renderHistory();
   renderStatistics();
   renderLive();
+  renderChart();
 }
 
 async function connect(adapter: AmphiroAdapter, origin: Shower["origin"], manualMac = ""): Promise<void> {

@@ -73,18 +73,39 @@
           </article>
         </section>
 
+        <section class="panel" aria-labelledby="comparison-heading">
+          <div class="section-heading comparison-heading">
+            <div>
+              <p class="eyebrow">SAMMENLIGN BADE</p>
+              <h2 id="comparison-heading">Forbrug pr. bad</h2>
+            </div>
+            <div class="action-row" role="group" aria-label="Vælg grafens måling">
+              <button id="chart-litres" class="button button-secondary" type="button" aria-pressed="true" aria-controls="shower-chart">Liter</button>
+              <button id="chart-energy" class="button button-secondary" type="button" aria-pressed="false" aria-controls="shower-chart">Energi</button>
+              <button id="chart-cost" class="button button-secondary" type="button" aria-pressed="false" aria-controls="shower-chart">Pris</button>
+            </div>
+          </div>
+          <div id="shower-chart" class="comparison-scroll" role="region" aria-label="Badegraf, rul vandret for flere bade" tabindex="0">
+            <p class="empty-state">Ingen gemte bade at sammenligne endnu.</p>
+          </div>
+          <p class="table-note">Alle gemte bade, også demo, sorteret efter bade-ID — ikke dato. ID'er kan gentages på forskellige enheder eller efter nulstilling. Søjlerne bruger samme skala fra 0; skravering betyder ukendt, ikke nul. Estimeret energi og delvise priser er markeret. Priser bruger dine aktuelle indstillinger. Rul vandret for at se flere bade; værdierne findes også i listen nedenfor.</p>
+        </section>
+
         <section class="panel history-panel">
           <div class="section-heading">
             <div>
               <p class="eyebrow">LOKAL OVERSIGT</p>
               <h2>Badehistorik</h2>
             </div>
+            <span id="history-count" class="tag">0 gemte bade · alle vises</span>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Dato</th>
+                  <th scope="col">Bade-ID</th>
+                  <th scope="col">Badets dato</th>
+                  <th scope="col">Hentet</th>
                   <th scope="col">Vand</th>
                   <th scope="col">Temp.</th>
                   <th scope="col">Energi</th>
@@ -93,11 +114,11 @@
                 </tr>
               </thead>
               <tbody id="history-rows">
-                <tr><td class="empty-state" colspan="6">Ingen gemte bade endnu.</td></tr>
+                <tr><td class="empty-state" colspan="8">Ingen gemte bade endnu.</td></tr>
               </tbody>
             </table>
           </div>
-          <p class="table-note">* Pris afhænger af dine indstillinger. Historiske bade uden dato vises uden dato.</p>
+          <p class="table-note">* Pris afhænger af dine indstillinger. Hentet er tidspunktet, hvor posten først blev gemt lokalt, ikke badets dato; genhentning ændrer det ikke. Badets dato er ukendt, medmindre det er observeret live.</p>
         </section>
       </section>
 
@@ -167,6 +188,7 @@
           </div>
           <p class="diagnostic">
             Indtast selv et tidligere bade-ID. Historikkommando 0x22 er ikke verificeret på hardware; appen sender ingen indstillings- eller nulstillingskommandoer.
+            Grænsen er ni poster pr. forespørgsel, ikke ID 9: fx henter 100–108 ni bade. Enhedens bevarede ID'er og antal gemte bade er ukendt.
           </p>
           <div class="history-range">
             <label>Fra ID<input id="history-start" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="fx 4011" /></label>

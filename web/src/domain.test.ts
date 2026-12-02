@@ -57,4 +57,14 @@ describe("local shower data", () => {
     });
     expect(calculateCost(100, 0.5, { waterPerM3: null, energyPerKwh: 2 }).amount).toBeNull();
   });
+
+  it("preserves the first import time when fetching history again without inventing a shower date", () => {
+    const history: Shower = { ...base, kind: "history", observedAt: null, importedAt: 100 };
+    const reimported = mergeShower(history, { ...history, importedAt: 200 });
+    expect(reimported.importedAt).toBe(100);
+    expect(reimported.observedAt).toBeNull();
+    const anotherShower = mergeShower(undefined, { ...history, id: 4013, key: "device-1:4013", importedAt: 300 });
+    expect(anotherShower.importedAt).toBe(300);
+    expect(anotherShower.observedAt).toBeNull();
+  });
 });
