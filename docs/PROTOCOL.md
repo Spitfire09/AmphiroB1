@@ -25,6 +25,7 @@ The independent Home Assistant project notes that older unnamed firmware may omi
 - TX: `0d27fb90-f0d4-469d-afd3-605a6ebbdb13` (write); RX: `0d27fb91-f0d4-469d-afd3-605a6ebbdb13` (notify).
 - MAC service: `7f40a5b1-504f-4c41-5261-6d706869726f`; read characteristic: `7f40a501-504f-4c41-5261-6d706869726f`.
 - History request command `0x22` is derived from the original application and is still experimental. Subscribe to RX first, then write one to nine requested IDs. No successful physical response has been verified.
+- The app disconnects GATT after reading the MAC and listens for live advertisements while disconnected; it reconnects only for a history request, then resumes advertisement listening. This avoids relying on the B1 advertising while a GATT connection is active, but still requires physical verification.
 
 ## Evidence status
 

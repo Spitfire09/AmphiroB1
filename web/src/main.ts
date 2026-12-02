@@ -216,7 +216,7 @@ async function connect(adapter: AmphiroAdapter, origin: Shower["origin"], manual
   activeOrigin = origin;
   demoButton.disabled = origin === "demo";
   bleButton.disabled = origin !== "demo";
-  updateConnection(origin === "demo" ? "Demo aktiv" : "Bluetooth forbundet", origin === "demo" ? "Syntetiske eksempeldata" : "Afventer liveannoncer", true);
+  updateConnection(origin === "demo" ? "Demo aktiv" : "Bluetooth aktiv", origin === "demo" ? "Syntetiske eksempeldata" : "Afventer liveannoncer · GATT afbrudt", true);
   renderLive();
 }
 
@@ -234,7 +234,7 @@ bleButton.addEventListener("click", async () => {
     const manualMac = $<HTMLInputElement>("manual-mac").value;
     bluetooth.onStatus = showDiagnostic;
     await connect(bluetooth, "live", manualMac);
-    showDiagnostic("GATT forbundet. Liveannoncer kan stadig være skjult af Chromes adgangsbegrænsninger.");
+    showDiagnostic("Bluetooth valgt. Liveannoncer kan stadig være skjult af Chromes adgangsbegrænsninger.");
   } catch (error) {
     showDiagnostic(error instanceof Error ? error.message : "Bluetooth-forbindelsen fejlede.", true);
     if (bluetooth.deviceKey) {
@@ -242,7 +242,7 @@ bleButton.addEventListener("click", async () => {
       activeOrigin = "live";
       demoButton.disabled = true;
       bleButton.disabled = true;
-      updateConnection("GATT forbundet", "Liveannoncer er ikke tilgængelige", true);
+      updateConnection("Bluetooth valgt", "Liveannoncer er ikke tilgængelige", true);
     } else {
       await bluetooth.stop();
     }
@@ -393,14 +393,6 @@ async function initialize(): Promise<void> {
   if (!("indexedDB" in window)) throw new Error("Denne browser understøtter ikke lokal IndexedDB-lagring.");
   showers = await store.allShowers();
   prices = await store.getPrices();
-  bluetooth.onDisconnected = () => {
-    if (activeAdapter !== bluetooth) return;
-    activeAdapter = null;
-    demoButton.disabled = false;
-    bleButton.disabled = false;
-    updateConnection("Bluetooth afbrudt", "Gemte målinger er bevaret lokalt", false);
-    showDiagnostic("Bluetooth-forbindelsen blev afbrudt. Tidligere modtagne målinger er bevaret.");
-  };
   setPriceInputs();
   render();
   if (!window.isSecureContext) {

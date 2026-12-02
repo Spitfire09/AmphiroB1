@@ -11,21 +11,29 @@ describe("B1 live advertisement permissions", () => {
     let allowedManufacturerIds = new Set<number>();
     const device = new EventTarget();
     const server = {
-      connected: true,
-      connect: vi.fn(async () => server),
-      disconnect: vi.fn(),
+      connected: false,
+      connect: vi.fn(async () => {
+        server.connected = true;
+        return server;
+      }),
+      disconnect: vi.fn(() => {
+        server.connected = false;
+      }),
       getPrimaryService: vi.fn(async () => ({
         getCharacteristic: vi.fn(async () => ({
           readValue: vi.fn(async () => new DataView(Uint8Array.from([0, 17, 34, 51, 68, 85]).buffer)),
         })),
       })),
     };
+    const watchAdvertisements = vi.fn(async () => {
+      expect(server.connected).toBe(false);
+    });
     const requestDevice = vi.fn(async (options: { optionalManufacturerData?: number[] }) => {
       allowedManufacturerIds = new Set(options.optionalManufacturerData);
       return Object.assign(device, {
         id: "synthetic-device",
         gatt: server,
-        watchAdvertisements: vi.fn(async () => undefined),
+        watchAdvertisements,
         unwatchAdvertisements: vi.fn(),
       });
     });
@@ -40,6 +48,8 @@ describe("B1 live advertisement permissions", () => {
     }));
     // Every 16-bit value is possible; granting only the first ID loses updates.
     expect(allowedManufacturerIds.size).toBe(0x10000);
+    expect(server.disconnect).toHaveBeenCalledOnce();
+    expect(watchAdvertisements).toHaveBeenCalledOnce();
     const observedIds = new Set<number>();
     for (const litresRaw of [25, 30, 35]) {
       const plaintext = new Uint8Array(18);
@@ -72,6 +82,76 @@ describe("B1 live advertisement permissions", () => {
       tempC: 38,
       flowLpm: 8,
     }));
+    await adapter.stop();
+  });
+
+  it("reconnects for history and resumes advertisements after GATT disconnects", async () => {
+    const mac = "00:11:22:33:44:55";
+    const key = keyFromMac(mac);
+    const plaintext = new Uint8Array(18);
+    plaintext[0] = 0x12;
+    plaintext[4] = 42;
+    plaintext[8] = 25;
+    plaintext[9] = 38;
+    plaintext[10] = 10;
+    plaintext[11] = 90;
+    plaintext[12] = 80;
+    plaintext[2] = checksum(plaintext, 3);
+    const historyPacket = encryptPacket(key, plaintext);
+    const rx = Object.assign(new EventTarget(), {
+      value: undefined as DataView | undefined,
+      startNotifications: vi.fn(async () => rx),
+      stopNotifications: vi.fn(async () => rx),
+    });
+    const tx = {
+      writeValueWithResponse: vi.fn(async () => {
+        rx.value = new DataView(historyPacket.buffer, historyPacket.byteOffset, historyPacket.byteLength);
+        rx.dispatchEvent(new Event("characteristicvaluechanged"));
+      }),
+    };
+    const macCharacteristic = {
+      readValue: vi.fn(async () => new DataView(Uint8Array.from([0, 17, 34, 51, 68, 85]).buffer)),
+    };
+    const server = {
+      connected: false,
+      connect: vi.fn(async () => {
+        server.connected = true;
+        return server;
+      }),
+      disconnect: vi.fn(() => {
+        server.connected = false;
+      }),
+      getPrimaryService: vi.fn(async (uuid: string) => ({
+        getCharacteristic: vi.fn(async (characteristicUuid: string) =>
+          uuid === "7f40a5b1-504f-4c41-5261-6d706869726f"
+            ? macCharacteristic
+            : characteristicUuid === "0d27fb91-f0d4-469d-afd3-605a6ebbdb13"
+              ? rx
+              : tx,
+        ),
+      })),
+    };
+    const device = Object.assign(new EventTarget(), {
+      id: "synthetic-device",
+      gatt: server,
+      watchAdvertisements: vi.fn(async () => undefined),
+      unwatchAdvertisements: vi.fn(),
+    });
+    vi.stubGlobal("window", { isSecureContext: true, setTimeout, clearTimeout });
+    vi.stubGlobal("navigator", {
+      bluetooth: { requestDevice: vi.fn(async () => device) },
+    });
+
+    const adapter = new GattAdapter();
+    await adapter.startLive(vi.fn(), "");
+    const readings = await adapter.readHistory(42, 42);
+
+    expect(readings).toHaveLength(1);
+    expect(readings[0]).toMatchObject({ kind: "history", id: 42, litres: 2.5 });
+    expect(server.connect).toHaveBeenCalledTimes(2);
+    expect(server.disconnect).toHaveBeenCalledTimes(2);
+    expect(device.watchAdvertisements).toHaveBeenCalledTimes(2);
+    expect(server.connected).toBe(false);
     await adapter.stop();
   });
 });
