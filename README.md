@@ -22,6 +22,8 @@ The `Deploy GitHub Pages` workflow tests and builds the app on pushes to `main` 
 
 Pages serves the app over HTTPS, but Web Bluetooth still depends on Chrome support and browser permissions. Data remains in the browser's local IndexedDB; it is not uploaded to GitHub Pages.
 
+The footer shows the build ID. Each production build gets a new ID; GitHub Pages builds also show the workflow run, attempt and commit. Pull requests do not change the deployed app until merged and deployed. The offline cache updates with each build; after the browser has installed the update, reload to use it. Offline, the last installed build remains available. This is a build identifier, not an automatically incremented semantic release version.
+
 ## What is implemented
 
 - Synthetic demo stream, responsive live dashboard, seven-day totals for records with known observation time.
