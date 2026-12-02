@@ -408,7 +408,7 @@ async function initialize(): Promise<void> {
   } else if (!(navigator as Navigator & { bluetooth?: unknown }).bluetooth) {
     showDiagnostic("Web Bluetooth mangler i denne browser. Demo og lokal historik virker stadig.");
   }
-  if ("serviceWorker" in navigator) {
+  if (import.meta.env.PROD && "serviceWorker" in navigator) {
     void navigator.serviceWorker.register("./sw.js").catch((error: unknown) => {
       showDiagnostic(error instanceof Error ? `Offline-cache kunne ikke aktiveres: ${error.message}` : "Offline-cache kunne ikke aktiveres.", true);
     });
