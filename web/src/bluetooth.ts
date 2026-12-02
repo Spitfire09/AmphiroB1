@@ -50,6 +50,7 @@ interface BluetoothApi {
   requestDevice(options: {
     filters: Array<{ namePrefix: string }>;
     optionalServices: string[];
+    optionalManufacturerData: number[];
   }): Promise<BluetoothDevice>;
 }
 
@@ -96,6 +97,9 @@ export class GattAdapter implements AmphiroAdapter {
     const device = await api.requestDevice({
       filters: [{ namePrefix: "amphiro_b1" }],
       optionalServices: [SERIAL_SERVICE, MAC_SERVICE],
+      // B1 uses the first two ciphertext bytes as a rotating manufacturer ID.
+      // These permissions apply only to the selected device, not a wider scan.
+      optionalManufacturerData: Array.from({ length: 0x10000 }, (_, id) => id),
     });
     if (!device.gatt) throw new Error("Den valgte enhed tilbyder ikke en GATT-forbindelse.");
     this.device = device;

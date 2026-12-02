@@ -5,6 +5,7 @@ The implementation is a TypeScript/Vite static PWA under `web/`; there is no bac
 ## Browser and data limitations
 
 - Web Bluetooth requires Chrome on a secure context. `watchAdvertisements()` is experimental and manufacturer-data permissions may not expose rotating company IDs; feature-detect and report failures, do not claim a live reading.
+- The device chooser requests all 65,536 possible manufacturer IDs only for the selected `amphiro_b1` device, since the ID consists of ciphertext bytes and changes between packets. Older app versions omitted this permission, allowing GATT history but leaving live manufacturer data inaccessible. Disconnect and select the device again after updating to request the added permission. This does not bypass browser blocklists or guarantee that the device advertises while connected.
 - GATT MAC reading, the manual MAC fallback, in-memory pairing-code support, and encrypted history command `0x22` are implemented but not physically tested. History begins with a manually entered prior shower ID; do not assume any captured ID remains current.
 - The PWA operates only while open. A service worker cannot scan BLE in the background. iOS Safari is not a supported Bluetooth target.
 - Historical observation dates and durations remain unknown. Live values are monotonic, historical records supersede live records, and unknown energy remains null. Exported JSON may contain device identifiers and should be kept private.
@@ -15,7 +16,7 @@ The implementation is a TypeScript/Vite static PWA under `web/`; there is no bac
 
 1. Use Chrome on the target Samsung S23 over HTTPS; verify demo, reload persistence, offline shell, prices, CSV, backup, and restore first.
 2. With the device active, test the chooser, GATT MAC characteristic, manual MAC fallback, and disconnect/reconnect. Compare returned MAC bytes with a private local fixture.
-3. Check `watchAdvertisements()` support and which manufacturer-data IDs Chrome actually exposes. Compare decoded volume, temperature, flow, duration, and measured energy with the device display. Record browser/OS/firmware and permission outcomes.
+3. Check `watchAdvertisements()` support (enable `chrome://flags/#enable-experimental-web-platform-features` and restart Chrome if needed) and which manufacturer-data IDs Chrome actually exposes. Reselect the device after updating permissions. With water running and the app visible, confirm that updates continue across rotating IDs; compare decoded volume, temperature, flow, duration, and measured energy with the device display. Record browser/OS/firmware and permission outcomes.
 4. While connected, subscribe to RX before requesting one known prior ID with read-only `0x22`. Verify response framing, checksum, deduplication, timeout and partial result behavior against a known shower. Do not test any write command other than history retrieval.
 5. Confirm local storage and exports preserve unknown historical dates and measured/estimated energy provenance. Do not report the physical tests complete until performed.
 
