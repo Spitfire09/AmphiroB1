@@ -13,11 +13,15 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; min-width: 320px; background: #f4f4ee; }
 button, input { font: inherit; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #78a53e; outline-offset: 3px; }
 .app-shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 22px 0 30px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; }
+.tabs { display: flex; gap: 5px; margin-top: 20px; border-bottom: 1px solid var(--line); }
+.tab-button { min-height: 42px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 700; }
+.tab-button.is-active { border-bottom-color: var(--green); color: var(--green); }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-family: system-ui, sans-serif; font-size: 19px; font-weight: 500; text-decoration: none; }
 .brand strong { font-weight: 800; }
 .brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: var(--green); color: var(--lime); font-family: system-ui, sans-serif; font-weight: 800; }
@@ -86,6 +90,7 @@ footer { display: flex; justify-content: space-between; gap: 15px; padding: 14px
 
 @media (max-width: 700px) {
   .app-shell { width: min(100% - 26px, 540px); padding-top: 14px; }
+  .tabs { margin-top: 14px; }
   .intro { align-items: start; flex-direction: column; gap: 18px; padding: 36px 0 22px; }
   .status-card { width: 100%; }
   .panel, .live-card, .metric-card { padding: 18px; border-radius: 15px; }

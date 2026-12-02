@@ -22,85 +22,168 @@
         <span id="mode-badge" class="mode-badge">Lokal lagring</span>
       </header>
 
-      <section class="intro">
-        <div>
-          <p class="eyebrow">DIN BRUSER · DINE DATA</p>
-          <h1>Bad med overblik.</h1>
-          <p class="intro-copy">
-            Målinger gemmes kun på denne enhed. Appen virker også uden
-            Bluetooth-enheden i demo- og historiktilstand.
-          </p>
-        </div>
-        <div class="status-card">
-          <span class="status-dot" aria-hidden="true"></span>
+      <nav class="tabs" role="tablist" aria-label="Hovedmenu">
+        <button id="home-tab" class="tab-button is-active" type="button" role="tab" aria-selected="true" aria-controls="home-page">
+          Forside
+        </button>
+        <button id="setup-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="setup-page" tabindex="-1">
+          Opsætning
+        </button>
+      </nav>
+
+      <section id="home-page" class="page-view" role="tabpanel" aria-labelledby="home-tab" tabindex="0">
+        <section class="intro">
           <div>
-            <strong id="connection-title">Ikke forbundet</strong>
-            <span id="connection-detail">Vælg demo eller start Bluetooth</span>
+            <p class="eyebrow">DIN BRUSER · DINE DATA</p>
+            <h1 id="home-heading">Bad med overblik.</h1>
+            <p class="intro-copy">
+              Dit daglige overblik over det aktuelle bad, forbrug og badehistorik.
+            </p>
           </div>
-        </div>
+          <div class="status-card">
+            <span class="status-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="connection-title">Ikke forbundet</strong>
+              <span id="connection-detail">Vælg demo eller start Bluetooth under Opsætning</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="live-grid" aria-label="Aktuelt bad">
+          <article class="live-card live-main">
+            <div class="card-topline">
+              <span class="eyebrow">AKTUELT BAD</span>
+              <span id="reading-source" class="tag">Ingen måling</span>
+            </div>
+            <div class="live-value"><span id="live-litres">—</span><small>liter</small></div>
+            <p id="last-updated" class="muted">Start demo eller forbind enheden under Opsætning</p>
+            <div class="live-subgrid">
+              <div><span>Temperatur</span><strong id="live-temp">— °C</strong></div>
+              <div><span>Vandflow</span><strong id="live-flow">— L/min</strong></div>
+              <div><span>Varmeenergi</span><strong id="live-energy">—</strong></div>
+            </div>
+          </article>
+          <article class="metric-card">
+            <span class="eyebrow">SIDSTE 7 DAGE</span>
+            <strong id="week-litres">—</strong>
+            <span>liter · kendte observationer</span>
+            <div class="metric-divider"></div>
+            <strong id="week-cost">—</strong>
+            <span id="week-cost-label">samlet omkostning</span>
+          </article>
+        </section>
+
+        <section class="panel history-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">LOKAL OVERSIGT</p>
+              <h2>Badehistorik</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Dato</th>
+                  <th scope="col">Vand</th>
+                  <th scope="col">Temp.</th>
+                  <th scope="col">Energi</th>
+                  <th scope="col">Pris*</th>
+                  <th scope="col">Kilde</th>
+                </tr>
+              </thead>
+              <tbody id="history-rows">
+                <tr><td class="empty-state" colspan="6">Ingen gemte bade endnu.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">* Pris afhænger af dine indstillinger. Historiske bade uden dato vises uden dato.</p>
+        </section>
       </section>
 
-      <section class="actions panel" aria-label="Tilslutning">
-        <div class="section-heading">
+      <section id="setup-page" class="page-view" role="tabpanel" aria-labelledby="setup-tab" tabindex="0" hidden>
+        <section class="intro">
           <div>
-            <p class="eyebrow">TILSLUTNING</p>
-            <h2>Vælg din tilstand</h2>
+            <p class="eyebrow">APPENS INDSTILLINGER</p>
+            <h1 id="setup-heading">Opsætning</h1>
+            <p class="intro-copy">Tilslut din Amphiro, indstil priser, hent historik eller lav en sikkerhedskopi. Dine data gemmes kun lokalt.</p>
           </div>
           <span class="tag">Ingen konto · Ingen cloud</span>
-        </div>
-        <div class="action-row">
-          <button id="demo-button" class="button button-primary" type="button">
-            Start demo
-          </button>
-          <button id="ble-button" class="button button-secondary" type="button">
-            Forbind Amphiro
-          </button>
-          <button id="stop-button" class="button button-quiet" type="button" disabled>
-            Afbryd
-          </button>
-        </div>
-        <label class="manual-mac">
-          MAC-adresse (bruges kun hvis GATT-opslag fejler)
-          <input id="manual-mac" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="00:11:22:33:44:55" />
-        </label>
-        <label class="manual-mac">
-          Valgfri parringskode (kun hvis enheden kræver den)
-          <input id="pairing-code" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="fx ABCD1234 eller 585" />
-        </label>
-        <p id="diagnostic" class="diagnostic" role="status" aria-live="polite">
-          Demo bruger syntetiske eksempelværdier — ikke en rigtig måling.
-        </p>
-      </section>
+        </section>
 
-      <section class="live-grid" aria-label="Aktuelt bad">
-        <article class="live-card live-main">
-          <div class="card-topline">
-            <span class="eyebrow">AKTUELT BAD</span>
-            <span id="reading-source" class="tag">Ingen måling</span>
+        <section class="actions panel" aria-label="Tilslutning">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">TILSLUTNING</p>
+              <h2>Vælg din tilstand</h2>
+            </div>
           </div>
-          <div class="live-value"><span id="live-litres">—</span><small>liter</small></div>
-          <p id="last-updated" class="muted">Start demo eller forbind enheden</p>
-          <div class="live-subgrid">
-            <div><span>Temperatur</span><strong id="live-temp">— °C</strong></div>
-            <div><span>Vandflow</span><strong id="live-flow">— L/min</strong></div>
-            <div><span>Varmeenergi</span><strong id="live-energy">—</strong></div>
+          <div class="action-row">
+            <button id="demo-button" class="button button-primary" type="button">Start demo</button>
+            <button id="ble-button" class="button button-secondary" type="button">Forbind Amphiro</button>
+            <button id="stop-button" class="button button-quiet" type="button" disabled>Afbryd</button>
           </div>
-        </article>
-        <article class="metric-card">
-          <span class="eyebrow">SIDSTE 7 DAGE</span>
-          <strong id="week-litres">—</strong>
-          <span>liter · kendte observationer</span>
-          <div class="metric-divider"></div>
-          <strong id="week-cost">—</strong>
-          <span id="week-cost-label">samlet omkostning</span>
-        </article>
-      </section>
+          <label class="manual-mac">
+            MAC-adresse (bruges kun hvis GATT-opslag fejler)
+            <input id="manual-mac" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="00:11:22:33:44:55" />
+          </label>
+          <label class="manual-mac">
+            Valgfri parringskode (kun hvis enheden kræver den)
+            <input id="pairing-code" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="fx ABCD1234 eller 585" />
+          </label>
+          <p id="diagnostic" class="diagnostic" role="status" aria-live="polite">
+            Demo bruger syntetiske eksempelværdier — ikke en rigtig måling.
+          </p>
+        </section>
 
-      <section class="panel history-panel">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">LOKAL OVERSIGT</p>
-            <h2>Badehistorik</h2>
+        <section class="panel settings-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PERSONLIGE INDSTILLINGER</p>
+              <h2>Vand og energi</h2>
+            </div>
+            <span class="tag">DKK</span>
+          </div>
+          <div class="settings-grid">
+            <label>
+              Vandpris (kr./m³)
+              <input id="water-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Indtast pris" />
+            </label>
+            <label>
+              Energipris (kr./kWh)
+              <input id="energy-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Indtast pris" />
+            </label>
+          </div>
+          <p class="table-note">Priser gemmes lokalt. Ukendt energi vises som en tydeligt markeret delvis pris — aldrig som nul.</p>
+        </section>
+
+        <section class="panel history-read-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">EKSPERIMENTEL · KUN LÆSNING</p>
+              <h2>Hent tidligere bade</h2>
+            </div>
+            <span class="tag tag-warning">Ikke testet på fysisk enhed</span>
+          </div>
+          <p class="diagnostic">
+            Indtast selv et tidligere bade-ID. Historikkommando 0x22 er ikke verificeret på hardware; appen sender ingen indstillings- eller nulstillingskommandoer.
+          </p>
+          <div class="history-range">
+            <label>Fra ID<input id="history-start" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="fx 4011" /></label>
+            <label>Til ID<input id="history-end" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="Samme ID først" /></label>
+            <button id="history-button" class="button button-secondary" type="button">Hent historik</button>
+          </div>
+          <p id="history-status" class="diagnostic" role="status" aria-live="polite">
+            Forbind Amphiro først. Start med ét ID; browserhistorik er eksperimentel.
+          </p>
+        </section>
+
+        <section class="panel backup-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">DINE LOKALE DATA</p>
+              <h2>Eksport og sikkerhedskopi</h2>
+            </div>
           </div>
           <div class="export-row">
             <button id="csv-button" class="button button-quiet" type="button">Eksportér CSV</button>
@@ -110,67 +193,7 @@
               <input id="import-file" type="file" accept="application/json,.json" />
             </label>
           </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Dato</th>
-                <th scope="col">Vand</th>
-                <th scope="col">Temp.</th>
-                <th scope="col">Energi</th>
-                <th scope="col">Pris*</th>
-                <th scope="col">Kilde</th>
-              </tr>
-            </thead>
-            <tbody id="history-rows">
-              <tr><td class="empty-state" colspan="6">Ingen gemte bade endnu.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="table-note">* Pris er vejledende og afhænger af dine indstillinger. Historiske bade uden dato vises uden dato.</p>
-      </section>
-
-      <section class="panel settings-panel">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">PERSONLIGE INDSTILLINGER</p>
-            <h2>Vand og energi</h2>
-          </div>
-          <span class="tag">DKK</span>
-        </div>
-        <div class="settings-grid">
-          <label>
-            Vandpris (kr./m³)
-            <input id="water-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Indtast pris" />
-          </label>
-          <label>
-            Energipris (kr./kWh)
-            <input id="energy-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Indtast pris" />
-          </label>
-        </div>
-        <p class="table-note">Priser gemmes lokalt. Ukendt energi vises som en tydeligt markeret delvis pris — aldrig som nul.</p>
-      </section>
-
-      <section class="panel history-read-panel">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">EKSPERIMENTEL · KUN LÆSNING</p>
-            <h2>Hent tidligere bade</h2>
-          </div>
-          <span class="tag tag-warning">Ikke testet på fysisk enhed</span>
-        </div>
-        <p class="diagnostic">
-          Indtast selv et tidligere bade-ID. Historikkommando 0x22 er ikke verificeret på hardware; appen sender ingen indstillings- eller nulstillingskommandoer.
-        </p>
-        <div class="history-range">
-          <label>Fra ID<input id="history-start" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="fx 4011" /></label>
-          <label>Til ID<input id="history-end" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="Samme ID først" /></label>
-          <button id="history-button" class="button button-secondary" type="button">Hent historik</button>
-        </div>
-        <p id="history-status" class="diagnostic" role="status" aria-live="polite">
-          Forbind Amphiro først. Start med ét ID; browserhistorik er eksperimentel.
-        </p>
+        </section>
       </section>
 
       <footer>
