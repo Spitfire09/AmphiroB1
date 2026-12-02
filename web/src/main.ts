@@ -21,11 +21,40 @@ const stopButton = $<HTMLButtonElement>("stop-button");
 const diagnostic = $<HTMLParagraphElement>("diagnostic");
 const historyStatus = $<HTMLParagraphElement>("history-status");
 const historyRows = $<HTMLTableSectionElement>("history-rows");
+const homeTab = $<HTMLButtonElement>("home-tab");
+const setupTab = $<HTMLButtonElement>("setup-tab");
+const homePage = $("home-page");
+const setupPage = $("setup-page");
 let prices: Prices = { waterPerM3: null, energyPerKwh: null };
 let showers: Shower[] = [];
 let activeAdapter: AmphiroAdapter | null = null;
 let activeOrigin: Shower["origin"] = "demo";
 let latestReading: Reading | null = null;
+
+function showPage(page: "home" | "setup"): void {
+  const isHome = page === "home";
+  homePage.hidden = !isHome;
+  setupPage.hidden = isHome;
+  homeTab.setAttribute("aria-selected", String(isHome));
+  setupTab.setAttribute("aria-selected", String(!isHome));
+  homeTab.tabIndex = isHome ? 0 : -1;
+  setupTab.tabIndex = isHome ? -1 : 0;
+  homeTab.classList.toggle("is-active", isHome);
+  setupTab.classList.toggle("is-active", !isHome);
+}
+
+homeTab.addEventListener("click", () => showPage("home"));
+setupTab.addEventListener("click", () => showPage("setup"));
+for (const tab of [homeTab, setupTab]) {
+  tab.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const nextTab = tab === homeTab ? setupTab : homeTab;
+    const target = event.key === "Home" ? homeTab : event.key === "End" ? setupTab : nextTab;
+    showPage(target === homeTab ? "home" : "setup");
+    target.focus();
+  });
+}
 
 function showDiagnostic(message: string, isError = false): void {
   diagnostic.textContent = message;
