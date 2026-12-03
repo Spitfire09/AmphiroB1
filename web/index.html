@@ -76,21 +76,25 @@
           </article>
         </section>
 
-        <section class="panel" aria-labelledby="comparison-heading">
+        <section id="comparison-panel" class="panel comparison-panel" aria-labelledby="comparison-heading">
           <div class="section-heading comparison-heading">
             <div>
               <p class="eyebrow">SAMMENLIGN BADE</p>
               <h2 id="comparison-heading">Forbrug pr. bad</h2>
             </div>
-            <div class="action-row" role="group" aria-label="Vælg grafens måling">
-              <button id="chart-litres" class="button button-secondary" type="button" aria-pressed="true" aria-controls="shower-chart">Liter</button>
-              <button id="chart-energy" class="button button-secondary" type="button" aria-pressed="false" aria-controls="shower-chart">Energi</button>
-              <button id="chart-cost" class="button button-secondary" type="button" aria-pressed="false" aria-controls="shower-chart">Pris</button>
+            <div class="comparison-actions">
+              <div class="action-row" role="group" aria-label="Vælg grafens måling">
+                <button id="chart-litres" class="button button-secondary" type="button" aria-pressed="true" aria-controls="shower-chart">Liter</button>
+                <button id="chart-energy" class="button button-secondary" type="button" aria-pressed="false" aria-controls="shower-chart">Energi</button>
+                <button id="chart-cost" class="button button-secondary" type="button" aria-pressed="false" aria-controls="shower-chart">Pris</button>
+              </div>
+              <button id="chart-fullscreen" class="button button-quiet" type="button" aria-controls="comparison-panel">Fuld skærm</button>
             </div>
           </div>
-          <div id="shower-chart" class="comparison-scroll" role="region" aria-label="Badegraf, rul vandret for flere bade" tabindex="0">
+          <div id="shower-chart" class="comparison-chart" role="region" aria-label="Badegraf, rul vandret for flere bade" tabindex="0">
             <p class="empty-state">Ingen gemte bade at sammenligne endnu.</p>
           </div>
+          <p id="chart-status" class="table-note" role="status" aria-live="polite"></p>
           <p class="table-note">Alle gemte bade, også demo, sorteret efter bade-ID — ikke dato. ID'er kan gentages på forskellige enheder eller efter nulstilling. Søjlerne bruger samme skala fra 0; skravering betyder ukendt, ikke nul. Estimeret energi og delvise priser er markeret. Priser bruger dine aktuelle indstillinger. Rul vandret for at se flere bade; værdierne findes også i listen nedenfor.</p>
         </section>
 

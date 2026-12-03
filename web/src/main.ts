@@ -24,6 +24,9 @@ const stopButton = $<HTMLButtonElement>("stop-button");
 const diagnostic = $<HTMLParagraphElement>("diagnostic");
 const historyStatus = $<HTMLParagraphElement>("history-status");
 const historyRows = $<HTMLTableSectionElement>("history-rows");
+const comparisonPanel = $("comparison-panel");
+const chartFullscreenButton = $<HTMLButtonElement>("chart-fullscreen");
+const chartStatus = $<HTMLParagraphElement>("chart-status");
 const autoConnectInput = $<HTMLInputElement>("auto-connect");
 const homeTab = $<HTMLButtonElement>("home-tab");
 const setupTab = $<HTMLButtonElement>("setup-tab");
@@ -63,6 +66,29 @@ for (const metric of ["litres", "energy", "cost"] as const) {
     renderChart();
   });
 }
+
+chartFullscreenButton.addEventListener("click", async () => {
+  chartStatus.textContent = "";
+  try {
+    if (document.fullscreenElement === comparisonPanel) {
+      await document.exitFullscreen();
+    } else if (typeof comparisonPanel.requestFullscreen === "function") {
+      await comparisonPanel.requestFullscreen();
+    } else {
+      throw new Error("Fuld skærm understøttes ikke i denne browser.");
+    }
+  } catch (error) {
+    chartStatus.textContent = error instanceof Error
+      ? `Kunne ikke åbne fuld skærm: ${error.message}`
+      : "Kunne ikke åbne fuld skærm.";
+  }
+});
+
+document.addEventListener("fullscreenchange", () => {
+  const isFullscreen = document.fullscreenElement === comparisonPanel;
+  chartFullscreenButton.textContent = isFullscreen ? "Luk fuld skærm" : "Fuld skærm";
+  chartStatus.textContent = "";
+});
 
 const pages = [
   { name: "home", tab: homeTab, panel: homePage },
