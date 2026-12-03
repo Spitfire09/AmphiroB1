@@ -5,6 +5,18 @@ const DATABASE_VERSION = 1;
 const SHOWERS_STORE = "showers";
 const SETTINGS_STORE = "settings";
 
+export interface BluetoothPreferences {
+  autoConnect: boolean;
+  deviceId: string | null;
+  requiresInput: "pairing-code" | "manual-mac" | null;
+}
+
+const DEFAULT_BLUETOOTH_PREFERENCES: BluetoothPreferences = {
+  autoConnect: false,
+  deviceId: null,
+  requiresInput: null,
+};
+
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -85,6 +97,33 @@ export class LocalStore {
     const transaction = database.transaction(SETTINGS_STORE, "readwrite");
     const done = transactionDone(transaction);
     transaction.objectStore(SETTINGS_STORE).put(prices, "prices");
+    await done;
+  }
+
+  async getBluetoothPreferences(): Promise<BluetoothPreferences> {
+    const database = await this.open();
+    const transaction = database.transaction(SETTINGS_STORE, "readonly");
+    const done = transactionDone(transaction);
+    const value = await requestResult(transaction.objectStore(SETTINGS_STORE).get("bluetooth")) as
+      | Partial<BluetoothPreferences>
+      | undefined;
+    await done;
+    if (!value) return { ...DEFAULT_BLUETOOTH_PREFERENCES };
+    return {
+      autoConnect: value.autoConnect === true,
+      deviceId: typeof value.deviceId === "string" ? value.deviceId : null,
+      requiresInput:
+        value.requiresInput === "pairing-code" || value.requiresInput === "manual-mac"
+          ? value.requiresInput
+          : null,
+    };
+  }
+
+  async saveBluetoothPreferences(preferences: BluetoothPreferences): Promise<void> {
+    const database = await this.open();
+    const transaction = database.transaction(SETTINGS_STORE, "readwrite");
+    const done = transactionDone(transaction);
+    transaction.objectStore(SETTINGS_STORE).put(preferences, "bluetooth");
     await done;
   }
 

@@ -85,6 +85,52 @@ describe("B1 live advertisement permissions", () => {
     await adapter.stop();
   });
 
+  it("reconnects to a remembered, previously authorized device without opening the chooser", async () => {
+    const device = Object.assign(new EventTarget(), {
+      id: "remembered-device",
+      gatt: {
+        connected: false,
+        connect: vi.fn(async () => ({
+          connected: true,
+          disconnect: vi.fn(),
+          getPrimaryService: vi.fn(async () => ({
+            getCharacteristic: vi.fn(async () => ({
+              readValue: vi.fn(async () => new DataView(Uint8Array.from([0, 17, 34, 51, 68, 85]).buffer)),
+            })),
+          })),
+        })),
+      },
+      watchAdvertisements: vi.fn(async () => undefined),
+      unwatchAdvertisements: vi.fn(),
+    });
+    const requestDevice = vi.fn();
+    const getDevices = vi.fn(async () => [device]);
+    vi.stubGlobal("window", { isSecureContext: true });
+    vi.stubGlobal("navigator", { bluetooth: { requestDevice, getDevices } });
+
+    const adapter = new GattAdapter();
+    await adapter.startLive(vi.fn(), "", "", "remembered-device");
+
+    expect(getDevices).toHaveBeenCalledOnce();
+    expect(requestDevice).not.toHaveBeenCalled();
+    expect(adapter.selectedDeviceId).toBe("remembered-device");
+    expect(adapter.requiresManualInput).toBeNull();
+    expect(device.watchAdvertisements).toHaveBeenCalledOnce();
+    await adapter.stop();
+  });
+
+  it("reports when remembered devices are unavailable instead of opening the chooser", async () => {
+    const requestDevice = vi.fn();
+    vi.stubGlobal("window", { isSecureContext: true });
+    vi.stubGlobal("navigator", { bluetooth: { requestDevice } });
+
+    const adapter = new GattAdapter();
+    await expect(adapter.startLive(vi.fn(), "", "", "remembered-device")).rejects.toThrow(
+      "Chrome kan ikke hente tidligere godkendte Bluetooth-enheder",
+    );
+    expect(requestDevice).not.toHaveBeenCalled();
+  });
+
   it("reconnects for history and resumes advertisements after GATT disconnects", async () => {
     const mac = "00:11:22:33:44:55";
     const key = keyFromMac(mac);

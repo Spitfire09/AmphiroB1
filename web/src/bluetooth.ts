@@ -47,6 +47,7 @@ interface BluetoothDevice extends EventTarget {
 }
 
 interface BluetoothApi {
+  getDevices?: () => Promise<BluetoothDevice[]>;
   requestDevice(options: {
     filters: Array<{ namePrefix: string }>;
     optionalServices: string[];
@@ -84,27 +85,44 @@ export class GattAdapter implements AmphiroAdapter {
   private liveCallback?: (reading: Reading) => void;
   private advertisementHandler?: EventListener;
   private currentKey: string | null = null;
+  private requiredInput: "pairing-code" | "manual-mac" | null = null;
   onStatus: (message: string) => void = () => undefined;
 
   get deviceKey(): string | null {
     return this.currentKey;
   }
 
-  async startLive(onReading: (reading: Reading) => void, manualMac: string, pairingCode = ""): Promise<void> {
+  get selectedDeviceId(): string | null {
+    return this.device?.id ?? null;
+  }
+
+  get requiresManualInput(): "pairing-code" | "manual-mac" | null {
+    return this.requiredInput;
+  }
+
+  async startLive(
+    onReading: (reading: Reading) => void,
+    manualMac: string,
+    pairingCode = "",
+    rememberedDeviceId?: string,
+  ): Promise<void> {
     const api = bluetoothApi();
-    const device = await api.requestDevice({
-      filters: [{ namePrefix: "amphiro_b1" }],
-      optionalServices: [SERIAL_SERVICE, MAC_SERVICE],
-      // B1 uses the first two ciphertext bytes as a rotating manufacturer ID.
-      // These permissions apply only to the selected device, not a wider scan.
-      optionalManufacturerData: Array.from({ length: 0x10000 }, (_, id) => id),
-    });
+    const device = rememberedDeviceId
+      ? await this.getRememberedDevice(api, rememberedDeviceId)
+      : await api.requestDevice({
+        filters: [{ namePrefix: "amphiro_b1" }],
+        optionalServices: [SERIAL_SERVICE, MAC_SERVICE],
+        // B1 uses the first two ciphertext bytes as a rotating manufacturer ID.
+        // These permissions apply only to the selected device, not a wider scan.
+        optionalManufacturerData: Array.from({ length: 0x10000 }, (_, id) => id),
+      });
     if (!device.gatt) throw new Error("Den valgte enhed tilbyder ikke en GATT-forbindelse.");
     this.device = device;
     this.server = await device.gatt.connect();
 
     let mac: string | null = null;
     let macReadError: unknown;
+    this.requiredInput = null;
     try {
       const macService = await this.server.getPrimaryService(MAC_SERVICE);
       const macCharacteristic = await macService.getCharacteristic(MAC_CHARACTERISTIC);
@@ -114,10 +132,12 @@ export class GattAdapter implements AmphiroAdapter {
     }
     if (pairingCode.trim()) {
       this.key = keyFromPairingCode(pairingCode);
+      this.requiredInput = "pairing-code";
       this.onStatus("Den indtastede parringskode bruges kun i hukommelsen og gemmes ikke.");
     } else {
       if (!mac && manualMac.trim()) {
         mac = normalizeMac(manualMac);
+        this.requiredInput = "manual-mac";
         this.onStatus("GATT-MAC kunne ikke læses; den indtastede MAC bruges lokalt.");
       }
       if (!mac) {
@@ -147,6 +167,17 @@ export class GattAdapter implements AmphiroAdapter {
       throw new Error(`Chrome tillod ikke læsning af annoncer (${reason}). Historik kan stadig afprøves via GATT.`);
     }
     this.onStatus("GATT afbrudt; lytter efter liveannoncer. Chrome kan begrænse adgang til producentdata.");
+  }
+
+  private async getRememberedDevice(api: BluetoothApi, deviceId: string): Promise<BluetoothDevice> {
+    if (!api.getDevices) {
+      throw new Error("Chrome kan ikke hente tidligere godkendte Bluetooth-enheder; forbind manuelt igen.");
+    }
+    const device = (await api.getDevices()).find((candidate) => candidate.id === deviceId);
+    if (!device) {
+      throw new Error("Den tidligere valgte Amphiro er ikke længere tilgængelig; forbind den manuelt igen.");
+    }
+    return device;
   }
 
   async readHistory(startId: number, endId: number): Promise<Reading[]> {
@@ -253,6 +284,7 @@ export class GattAdapter implements AmphiroAdapter {
     this.liveCallback = undefined;
     this.advertisementHandler = undefined;
     this.currentKey = null;
+    this.requiredInput = null;
   }
 
   private handleAdvertisement(event: AdvertisementEvent): void {
