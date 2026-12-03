@@ -144,6 +144,11 @@
             <button id="ble-button" class="button button-secondary" type="button">Forbind Amphiro</button>
             <button id="stop-button" class="button button-quiet" type="button" disabled>Afbryd</button>
           </div>
+          <label class="auto-connect-option">
+            <input id="auto-connect" type="checkbox" />
+            <span>Prøv Auto Connect, når appen åbnes</span>
+          </label>
+          <p class="table-note">Første gang skal du vælge enheden manuelt. Auto Connect virker kun, mens appen er åben i en understøttet browser; parringskode eller manuel MAC skal indtastes igen efter genstart.</p>
           <label class="manual-mac">
             MAC-adresse (bruges kun hvis GATT-opslag fejler)
             <input id="manual-mac" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="00:11:22:33:44:55" />

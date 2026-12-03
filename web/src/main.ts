@@ -3,7 +3,7 @@ import { renderComparison, type ComparisonMetric } from "./comparison";
 import { calculateCost, isBackup, type Prices, type Shower } from "./domain";
 import { MockBleAdapter } from "./mock";
 import type { Reading } from "./protocol";
-import { LocalStore } from "./storage";
+import { LocalStore, type BluetoothPreferences } from "./storage";
 import type { AmphiroAdapter } from "./transport";
 import "./style.css";
 
@@ -22,6 +22,7 @@ const stopButton = $<HTMLButtonElement>("stop-button");
 const diagnostic = $<HTMLParagraphElement>("diagnostic");
 const historyStatus = $<HTMLParagraphElement>("history-status");
 const historyRows = $<HTMLTableSectionElement>("history-rows");
+const autoConnectInput = $<HTMLInputElement>("auto-connect");
 const homeTab = $<HTMLButtonElement>("home-tab");
 const setupTab = $<HTMLButtonElement>("setup-tab");
 const homePage = $("home-page");
@@ -32,6 +33,11 @@ let activeAdapter: AmphiroAdapter | null = null;
 let activeOrigin: Shower["origin"] = "demo";
 let latestReading: Reading | null = null;
 let comparisonMetric: ComparisonMetric = "litres";
+let bluetoothPreferences: BluetoothPreferences = {
+  autoConnect: false,
+  deviceId: null,
+  requiresInput: null,
+};
 
 for (const metric of ["litres", "energy", "cost"] as const) {
   $(`chart-${metric}`).addEventListener("click", () => {
@@ -190,7 +196,12 @@ function render(): void {
   renderChart();
 }
 
-async function connect(adapter: AmphiroAdapter, origin: Shower["origin"], manualMac = ""): Promise<void> {
+async function connect(
+  adapter: AmphiroAdapter,
+  origin: Shower["origin"],
+  manualMac = "",
+  rememberedDeviceId?: string,
+): Promise<void> {
   if (activeAdapter && activeAdapter !== adapter) {
     await activeAdapter.stop();
     activeAdapter = null;
@@ -198,15 +209,33 @@ async function connect(adapter: AmphiroAdapter, origin: Shower["origin"], manual
   }
   demoButton.disabled = true;
   bleButton.disabled = true;
-  showDiagnostic(origin === "demo" ? "Demo bruger syntetiske eksempelværdier — ikke en rigtig måling." : "Åbner Chromes Bluetooth-vælger …");
+  showDiagnostic(
+    origin === "demo"
+      ? "Demo bruger syntetiske eksempelværdier — ikke en rigtig måling."
+      : rememberedDeviceId
+        ? "Forsøger at genforbinde til den tidligere valgte Amphiro …"
+        : "Åbner Chromes Bluetooth-vælger …",
+  );
   try {
-    await adapter.startLive(
-      (reading) => void acceptReading(reading, adapter, origin).catch((error: unknown) => {
-        showDiagnostic(error instanceof Error ? error.message : "Kunne ikke gemme målingen.", true);
-      }),
-      manualMac,
-      $<HTMLInputElement>("pairing-code").value,
-    );
+    const onReading = (reading: Reading) => void acceptReading(reading, adapter, origin).catch((error: unknown) => {
+      showDiagnostic(error instanceof Error ? error.message : "Kunne ikke gemme målingen.", true);
+    });
+    if (adapter === bluetooth) {
+      await bluetooth.startLive(
+        onReading,
+        manualMac,
+        $<HTMLInputElement>("pairing-code").value,
+        rememberedDeviceId,
+      );
+      bluetoothPreferences = {
+        ...bluetoothPreferences,
+        deviceId: bluetooth.selectedDeviceId,
+        requiresInput: bluetooth.requiresManualInput,
+      };
+      await store.saveBluetoothPreferences(bluetoothPreferences);
+    } else {
+      await adapter.startLive(onReading, manualMac, $<HTMLInputElement>("pairing-code").value);
+    }
   } catch (error) {
     demoButton.disabled = false;
     bleButton.disabled = false;
@@ -219,6 +248,20 @@ async function connect(adapter: AmphiroAdapter, origin: Shower["origin"], manual
   updateConnection(origin === "demo" ? "Demo aktiv" : "Bluetooth aktiv", origin === "demo" ? "Syntetiske eksempeldata" : "Afventer liveannoncer · GATT afbrudt", true);
   renderLive();
 }
+
+autoConnectInput.addEventListener("change", async () => {
+  bluetoothPreferences = { ...bluetoothPreferences, autoConnect: autoConnectInput.checked };
+  try {
+    await store.saveBluetoothPreferences(bluetoothPreferences);
+    showDiagnostic(autoConnectInput.checked
+      ? "Auto Connect er slået til. Appen prøver næste gang med en tidligere godkendt enhed."
+      : "Auto Connect er slået fra.");
+  } catch (error) {
+    autoConnectInput.checked = !bluetoothPreferences.autoConnect;
+    bluetoothPreferences = { ...bluetoothPreferences, autoConnect: !bluetoothPreferences.autoConnect };
+    showDiagnostic(error instanceof Error ? error.message : "Auto Connect-indstillingen kunne ikke gemmes.", true);
+  }
+});
 
 demoButton.addEventListener("click", async () => {
   try {
@@ -393,6 +436,8 @@ async function initialize(): Promise<void> {
   if (!("indexedDB" in window)) throw new Error("Denne browser understøtter ikke lokal IndexedDB-lagring.");
   showers = await store.allShowers();
   prices = await store.getPrices();
+  bluetoothPreferences = await store.getBluetoothPreferences();
+  autoConnectInput.checked = bluetoothPreferences.autoConnect;
   setPriceInputs();
   render();
   if (!window.isSecureContext) {
@@ -404,6 +449,26 @@ async function initialize(): Promise<void> {
     void navigator.serviceWorker.register("./sw.js").catch((error: unknown) => {
       showDiagnostic(error instanceof Error ? `Offline-cache kunne ikke aktiveres: ${error.message}` : "Offline-cache kunne ikke aktiveres.", true);
     });
+  }
+  if (bluetoothPreferences.autoConnect && bluetoothPreferences.deviceId) {
+    if (bluetoothPreferences.requiresInput) {
+      showDiagnostic(
+        bluetoothPreferences.requiresInput === "pairing-code"
+          ? "Auto Connect venter: indtast parringskoden igen, og vælg Forbind Amphiro. Koden gemmes ikke."
+          : "Auto Connect venter: indtast MAC-adressen igen, og vælg Forbind Amphiro.",
+      );
+      return;
+    }
+    try {
+      await connect(bluetooth, "live", "", bluetoothPreferences.deviceId);
+      showDiagnostic("Auto Connect startede. Liveannoncer kan stadig være skjult af Chromes adgangsbegrænsninger.");
+    } catch (error) {
+      await bluetooth.stop();
+      showDiagnostic(
+        error instanceof Error ? `Auto Connect kunne ikke starte: ${error.message}` : "Auto Connect kunne ikke starte.",
+        true,
+      );
+    }
   }
 }
 
