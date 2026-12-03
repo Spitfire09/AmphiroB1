@@ -87,6 +87,12 @@ export class GattAdapter implements AmphiroAdapter {
   private currentKey: string | null = null;
   private requiredInput: "pairing-code" | "manual-mac" | null = null;
   onStatus: (message: string) => void = () => undefined;
+  onLiveResume: (success: boolean) => void = () => undefined;
+  onHistoryResult: (result: {
+    reason: "complete" | "timeout" | "disconnect" | "cancelled";
+    invalidPackets: number;
+    ignoredPackets: number;
+  }) => void = () => undefined;
 
   get deviceKey(): string | null {
     return this.currentKey;
@@ -180,7 +186,8 @@ export class GattAdapter implements AmphiroAdapter {
     return device;
   }
 
-  async readHistory(startId: number, endId: number): Promise<Reading[]> {
+  async readHistory(startId: number, endId: number, signal?: AbortSignal): Promise<Reading[]> {
+    signal?.throwIfAborted();
     if (!this.device?.gatt || !this.key) {
       throw new Error("Forbind Amphiro via Bluetooth, før du henter historik.");
     }
@@ -203,16 +210,27 @@ export class GattAdapter implements AmphiroAdapter {
     let responseTimeout: number | undefined;
     const expected = new Set(Array.from({ length: endId - startId + 1 }, (_, index) => startId + index));
     const received = new Map<number, Reading>();
+    let reason: "complete" | "timeout" | "disconnect" | "cancelled" = "timeout";
+    let invalidPackets = 0;
+    let ignoredPackets = 0;
     let finish!: () => void;
     const completed = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    const abort = (): void => {
+      reason = "cancelled";
+      finish();
+      if (server?.connected) server.disconnect();
+    };
+    signal?.addEventListener("abort", abort, { once: true });
     try {
       server = await gatt.connect();
       this.server = server;
+      signal?.throwIfAborted();
       const service = await server.getPrimaryService(SERIAL_SERVICE);
       rx = await service.getCharacteristic(RX_CHARACTERISTIC);
       const tx = await service.getCharacteristic(TX_CHARACTERISTIC);
+      signal?.throwIfAborted();
       if (!tx.writeValueWithResponse) {
         throw new Error("Browseren understøtter ikke bekræftet GATT-skrivning; historikkommandoen blev ikke sendt.");
       }
@@ -224,29 +242,45 @@ export class GattAdapter implements AmphiroAdapter {
           key,
           new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
         );
-        if (reading?.kind === "history" && expected.has(reading.id)) {
+        if (!reading) {
+          invalidPackets++;
+        } else if (reading.kind === "history" && expected.has(reading.id)) {
           received.set(reading.id, reading);
-          if (received.size === expected.size) finish();
+          if (received.size === expected.size) {
+            reason = "complete";
+            finish();
+          }
+        } else {
+          ignoredPackets++;
         }
       };
-      disconnectHandler = () => finish();
-      await rx.startNotifications();
+      disconnectHandler = () => {
+        if (reason !== "cancelled") reason = "disconnect";
+        finish();
+      };
       rx.addEventListener("characteristicvaluechanged", handler);
       device.addEventListener("gattserverdisconnected", disconnectHandler);
+      await rx.startNotifications();
+      signal?.throwIfAborted();
       await Promise.race([
         tx.writeValueWithResponse(command),
+        completed,
         new Promise<never>((_, reject) => {
           writeTimeout = window.setTimeout(
-            () => reject(new Error("GATT-skrivning fik ikke svar inden for 12 sekunder.")),
+            () => reject(new DOMException("GATT-skrivning fik ikke svar inden for 12 sekunder.", "TimeoutError")),
             HISTORY_TIMEOUT_MS,
           );
         }),
       ]);
+      signal?.throwIfAborted();
       window.clearTimeout(writeTimeout);
       responseTimeout = window.setTimeout(finish, HISTORY_TIMEOUT_MS);
       await completed;
+      signal?.throwIfAborted();
+      this.onHistoryResult({ reason, invalidPackets, ignoredPackets });
       return Array.from(received.values()).sort((a, b) => a.id - b.id);
     } finally {
+      signal?.removeEventListener("abort", abort);
       if (writeTimeout !== undefined) window.clearTimeout(writeTimeout);
       if (responseTimeout !== undefined) window.clearTimeout(responseTimeout);
       if (disconnectHandler) device.removeEventListener("gattserverdisconnected", disconnectHandler);
@@ -261,11 +295,13 @@ export class GattAdapter implements AmphiroAdapter {
           device.addEventListener("advertisementreceived", this.advertisementHandler);
           try {
             await device.watchAdvertisements();
+            this.onLiveResume(true);
           } catch (error) {
             device.removeEventListener("advertisementreceived", this.advertisementHandler);
             this.advertisementHandler = undefined;
             const reason = error instanceof Error ? error.message : "ukendt browserfejl";
-            this.onStatus(`Historikken blev hentet, men liveannoncer kunne ikke genstartes (${reason}).`);
+            this.onLiveResume(false);
+            this.onStatus(`Efter historikforsøget kunne liveannoncer ikke genstartes (${reason}).`);
           }
         }
       }

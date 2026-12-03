@@ -1,4 +1,5 @@
 import { mergeShower, type Backup, type Prices, type Shower } from "./domain";
+import type { LogEntry } from "./activity-log";
 
 const DATABASE_NAME = "amphiro-local";
 const DATABASE_VERSION = 1;
@@ -125,6 +126,47 @@ export class LocalStore {
     const done = transactionDone(transaction);
     transaction.objectStore(SETTINGS_STORE).put(preferences, "bluetooth");
     await done;
+  }
+
+  private async getSetting<T>(key: string): Promise<T | undefined> {
+    const database = await this.open();
+    const transaction = database.transaction(SETTINGS_STORE, "readonly");
+    const done = transactionDone(transaction);
+    const value = await requestResult(transaction.objectStore(SETTINGS_STORE).get(key)) as T | undefined;
+    await done;
+    return value;
+  }
+
+  private async saveSetting<T>(key: string, value: T): Promise<void> {
+    const database = await this.open();
+    const transaction = database.transaction(SETTINGS_STORE, "readwrite");
+    const done = transactionDone(transaction);
+    transaction.objectStore(SETTINGS_STORE).put(value, key);
+    await done;
+  }
+
+  async getActivityLog(): Promise<LogEntry[]> {
+    return await this.getSetting<LogEntry[]>("activity-log") ?? [];
+  }
+
+  saveActivityLog(entries: LogEntry[]): Promise<void> {
+    return this.saveSetting("activity-log", entries);
+  }
+
+  async getAutomaticHistory(): Promise<boolean> {
+    return await this.getSetting<boolean>("automatic-history") ?? true;
+  }
+
+  saveAutomaticHistory(enabled: boolean): Promise<void> {
+    return this.saveSetting("automatic-history", enabled);
+  }
+
+  async getHistoryStarts(): Promise<Record<string, number>> {
+    return await this.getSetting<Record<string, number>>("history-starts") ?? {};
+  }
+
+  saveHistoryStarts(starts: Record<string, number>): Promise<void> {
+    return this.saveSetting("history-starts", starts);
   }
 
   async exportBackup(prices: Prices): Promise<Backup> {
