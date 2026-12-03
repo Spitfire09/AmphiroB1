@@ -29,6 +29,9 @@
         <button id="setup-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="setup-page" tabindex="-1">
           Opsætning
         </button>
+        <button id="log-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="log-page" tabindex="-1">
+          Log
+        </button>
       </nav>
 
       <section id="home-page" class="page-view" role="tabpanel" aria-labelledby="home-tab" tabindex="0">
@@ -189,12 +192,23 @@
               <p class="eyebrow">EKSPERIMENTEL · KUN LÆSNING</p>
               <h2>Hent tidligere bade</h2>
             </div>
-            <span class="tag tag-warning">Ikke testet på fysisk enhed</span>
+            <span class="tag tag-warning">Automatik kræver fysisk afprøvning</span>
           </div>
           <p class="diagnostic">
-            Indtast selv et tidligere bade-ID. Historikkommando 0x22 er ikke verificeret på hardware; appen sender ingen indstillings- eller nulstillingskommandoer.
-            Grænsen er ni poster pr. forespørgsel, ikke ID 9: fx henter 100–108 ni bade. Enhedens bevarede ID'er og antal gemte bade er ukendt.
+            Når et live-ID modtages, hentes manglende afsluttede bade automatisk, nyeste først.
+            Uden tidligere lokale bade forsøges de seneste 220 ID'er; ellers udfyldes hullerne fra de tidligere lokale bade.
+            Der hentes højst ni bade ad gangen med 1,5 sekund imellem. Live-modtagelsen kan være afbrudt, mens GATT henter historik.
+            Kun læsekommando 0x22 sendes. Appen skal være åben, og enheden skal være aktiv.
           </p>
+          <label class="auto-connect-option">
+            <input id="automatic-history" type="checkbox" checked />
+            <span>Hent automatisk manglende bade ved live-ID</span>
+          </label>
+          <div class="action-row">
+            <button id="sync-button" class="button button-secondary" type="button">Genoptag efterhentning</button>
+            <button id="sync-stop-button" class="button button-quiet" type="button" disabled>Stop hentning</button>
+          </div>
+          <p class="table-note">Delvise svar forsøges igen én gang. Tre tomme portioner stopper hentningen uden at markere hullerne som hentet. Genoptag prøver de manglende bade igen. Enhedens historikgrænse er ikke bekræftet. Du kan hente et ældre interval manuelt nedenfor; det opdeles automatisk i portioner.</p>
           <div class="history-range">
             <label>Fra ID<input id="history-start" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="fx 4011" /></label>
             <label>Til ID<input id="history-end" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="Samme ID først" /></label>
@@ -219,6 +233,35 @@
               Gendan JSON
               <input id="import-file" type="file" accept="application/json,.json" />
             </label>
+          </div>
+        </section>
+      </section>
+
+      <section id="log-page" class="page-view" role="tabpanel" aria-labelledby="log-tab" tabindex="0" hidden>
+        <section class="intro">
+          <div>
+            <p class="eyebrow">LOKAL FEJLSØGNING</p>
+            <h1>Hentningslog</h1>
+            <p class="intro-copy">Følg forbindelsen, live-ID'er og historikportioner. Loggen gemmes på denne enhed og indeholder ingen MAC-adresse, Bluetooth-enheds-ID, parringskode eller rå pakker. Tidspunkter og bade-ID'er kan afsløre brugsmønstre; del kun eksporten bevidst.</p>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="section-heading">
+            <h2>Fremdrift</h2>
+            <span id="log-count" class="tag">0 af højst 500 hændelser</span>
+          </div>
+          <p id="sync-status" class="diagnostic" role="status" aria-live="polite">Afventer historikhentning.</p>
+          <p id="log-storage-status" class="diagnostic diagnostic-error" role="status" aria-live="polite"></p>
+          <div class="action-row">
+            <button id="log-export-button" class="button button-secondary" type="button">Eksportér log (JSON)</button>
+            <button id="log-clear-button" class="button button-quiet" type="button">Tøm log</button>
+          </div>
+          <p class="table-note">Nyeste hændelser øverst. Højst 500 hændelser bevares, også efter genstart. Der logges pr. portion, ikke pr. bad eller live-pakke. Tømning sletter kun loggen, ikke dine bade; en igangværende hentning kan tilføje nye hændelser.</p>
+          <div class="table-wrap">
+            <table class="log-table">
+              <thead><tr><th scope="col">Tid</th><th scope="col">Niveau</th><th scope="col">Hændelse</th><th scope="col">Detaljer</th></tr></thead>
+              <tbody id="log-rows"></tbody>
+            </table>
           </div>
         </section>
       </section>

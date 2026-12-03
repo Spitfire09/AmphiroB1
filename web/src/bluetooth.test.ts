@@ -3,6 +3,7 @@ import { GattAdapter } from "./bluetooth";
 import { checksum, encryptPacket, keyFromMac } from "./protocol";
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -131,7 +132,10 @@ describe("B1 live advertisement permissions", () => {
     expect(requestDevice).not.toHaveBeenCalled();
   });
 
-  it("reconnects for history and resumes advertisements after GATT disconnects", async () => {
+  it.each(["complete", "partial", "disconnect", "cancel", "resume-failed"] as const)(
+    "handles history and advertisement resumption: %s", async (scenario) => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
     const mac = "00:11:22:33:44:55";
     const key = keyFromMac(mac);
     const plaintext = new Uint8Array(18);
@@ -151,8 +155,19 @@ describe("B1 live advertisement permissions", () => {
     });
     const tx = {
       writeValueWithResponse: vi.fn(async () => {
+        expect(rx.startNotifications).toHaveBeenCalledOnce();
         rx.value = new DataView(historyPacket.buffer, historyPacket.byteOffset, historyPacket.byteLength);
         rx.dispatchEvent(new Event("characteristicvaluechanged"));
+        if (scenario === "partial") {
+          rx.dispatchEvent(new Event("characteristicvaluechanged"));
+          rx.value = new DataView(new Uint8Array(2).buffer);
+          rx.dispatchEvent(new Event("characteristicvaluechanged"));
+        }
+        if (scenario === "disconnect") {
+          server.connected = false;
+          device.dispatchEvent(new Event("gattserverdisconnected"));
+        }
+        if (scenario === "cancel") controller.abort();
       }),
     };
     const macCharacteristic = {
@@ -189,14 +204,29 @@ describe("B1 live advertisement permissions", () => {
     });
 
     const adapter = new GattAdapter();
+    adapter.onHistoryResult = vi.fn();
+    adapter.onLiveResume = vi.fn();
     await adapter.startLive(vi.fn(), "");
-    const readings = await adapter.readHistory(42, 42);
+    if (scenario === "resume-failed") device.watchAdvertisements.mockRejectedValueOnce(new Error("denied"));
+    const task = adapter.readHistory(42, scenario === "partial" || scenario === "disconnect" ? 43 : 42, controller.signal);
+    if (scenario === "cancel") {
+      await expect(task).rejects.toMatchObject({ name: "AbortError" });
+    } else {
+      await vi.runAllTimersAsync();
+      const readings = await task;
+      expect(readings).toHaveLength(1);
+      expect(readings[0]).toMatchObject({ kind: "history", id: 42, litres: 2.5 });
+      expect(adapter.onHistoryResult).toHaveBeenCalledWith({
+        reason: scenario === "partial" ? "timeout" : scenario === "disconnect" ? "disconnect" : "complete",
+        invalidPackets: scenario === "partial" ? 1 : 0,
+        ignoredPackets: 0,
+      });
+    }
 
-    expect(readings).toHaveLength(1);
-    expect(readings[0]).toMatchObject({ kind: "history", id: 42, litres: 2.5 });
     expect(server.connect).toHaveBeenCalledTimes(2);
-    expect(server.disconnect).toHaveBeenCalledTimes(2);
+    expect(server.disconnect).toHaveBeenCalledTimes(scenario === "disconnect" ? 1 : 2);
     expect(device.watchAdvertisements).toHaveBeenCalledTimes(2);
+    expect(adapter.onLiveResume).toHaveBeenCalledWith(scenario !== "resume-failed");
     expect(server.connected).toBe(false);
     await adapter.stop();
   });

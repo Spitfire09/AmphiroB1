@@ -1,6 +1,6 @@
 # Amphiro Local
 
-Standalone, Danish, local-first PWA for the Amphiro B1 Connect. No account, server, analytics, or cloud sync is used for measurements. The app can be used in synthetic demo mode without the physical shower; real Bluetooth behaviour remains unverified until hardware is available.
+Standalone, Danish, local-first PWA for the Amphiro B1 Connect. No account, server, analytics, or cloud sync is used for measurements. The app can be used in synthetic demo mode without the physical shower. A user reports working live data and manual history retrieval; automatic catch-up and recovery still require physical verification.
 
 ## Run locally
 
@@ -32,14 +32,16 @@ The footer shows the build ID. Each production build gets a new ID; GitHub Pages
 - Danish semicolon CSV and versioned JSON backup/restore.
 - Isolated, tested B1 protocol module with AES-128 block encryption via pinned `@noble/ciphers`; synthetic protocol tests only.
 - Optional Web Bluetooth, MAC read with manual fallback, optional in-memory pairing code, and live advertisement decoding while GATT is disconnected. Auto Connect can retry a previously authorized device when the open app starts; the browser chooser is still required the first time, and GATT reconnects only for the explicitly experimental, read-only `0x22` history request.
+- Automatic history catch-up when a live ID arrives: newest missing completed showers first, at most nine IDs per request, a 1.5-second gap, one retry for missing replies, and stop/resume controls under **Opsætning**. Existing final history is skipped; live-only records are finalized by history. Without earlier local records, the first attempt covers the previous 220 IDs. Otherwise, gaps from the oldest earlier local record are attempted. The target start is saved before retrieval so interruptions and reloads do not silently drop older gaps. Three empty batches stop the run without claiming those IDs were fetched. Manual intervals are also split into batches and can reach older IDs.
+- A local **Log** tab keeps the latest 500 connection, live-ID-change, and batch events, including received/missing IDs, timings, timeout/disconnect outcomes, invalid-packet counts, and errors. Export JSON to share diagnostics or clear the log without deleting showers. Logs survive reloads but are separate from shower backups. No MAC, Bluetooth device ID, pairing code, raw packets, or unrestricted browser error text is logged; timestamps and shower IDs can still disclose usage patterns.
 - Offline app shell and PWA manifest.
 
 ## Important limitations
 
 - Four captured advertisements, Node reference tests (8/8), and Java reference tests passed offline before web implementation. Real captures, the device MAC, original APK, and screenshots are not included in this repository.
-- BLE advertisement discovery and GATT history have not been tested on hardware. Chrome may hide the device's rotating manufacturer identifiers; no live data is fabricated when permissions or APIs are unavailable.
+- A user has reported successful live data and manual history retrieval in the PWA. Automatic catch-up, retries and recovery still require physical testing; synthetic tests are not hardware evidence. Chrome may hide the device's rotating manufacturer identifiers; no live data is fabricated when permissions or APIs are unavailable.
 - The browser chooser currently targets the documented `amphiro_b1` name and parses its live layout. Older unnamed B1 firmware may use a different live packet layout and is not supported.
-- History requests need a user-supplied prior shower ID and may time out or return partial data. No historical timestamp or duration is inferred.
+- Automatic history needs an observed live ID and runs only while the app is open and the device is active. Retrieval can interrupt live advertisements while GATT is connected. Requests may time out or return partial data, and the device's history retention limit is unverified. Older IDs remain available through manual requests; no historical timestamp or duration is inferred.
 - Background Bluetooth is not provided by a PWA. If Chrome cannot expose live advertisements, use the preserved native Android alternative from the original handover material.
 - Auto Connect depends on the browser retaining the device permission and supporting `getDevices()`; it runs only while the app is open. A pairing code or manually supplied MAC is never stored, so those connection methods require manual input again after restarting the app.
 - Live advertisements require `watchAdvertisements()` (which may require Chrome's `chrome://flags/#enable-experimental-web-platform-features` flag and a browser restart) and manufacturer-data permission. The chooser requests every 16-bit manufacturer ID for the selected device because B1's ID rotates; it does not scan all devices. After updating from a version without this permission, disconnect and select the device again through **Forbind Amphiro**. Keep the app visible and the device active during live testing; GATT history working alone does not establish live support.
