@@ -42,9 +42,24 @@ export function renderComparison(
     return;
   }
   const unit = { litres: "L", energy: "kWh", cost: "kr." }[metric];
+  const axisTitle = { litres: "Liter (L)", energy: "Energi (kWh)", cost: "Pris (kr.)" }[metric];
   const digits = { litres: 1, energy: 3, cost: 2 }[metric];
   const formatter = new Intl.NumberFormat("da-DK", { maximumFractionDigits: digits });
   const maximum = points.reduce((max, point) => Math.max(max, point.value ?? 0), 0);
+  const axis = document.createElement("div");
+  axis.className = "comparison-axis";
+  axis.setAttribute("aria-label", `Skala i ${unit}`);
+  const axisLabel = document.createElement("span");
+  axisLabel.className = "comparison-axis-title";
+  axisLabel.textContent = axisTitle;
+  const ticks = document.createElement("div");
+  ticks.className = "comparison-axis-ticks";
+  for (const fraction of [1, 0.75, 0.5, 0.25, 0]) {
+    const tick = document.createElement("span");
+    tick.textContent = formatter.format(maximum * fraction);
+    ticks.append(tick);
+  }
+  axis.append(axisLabel, ticks);
   const list = document.createElement("ol");
   list.className = "comparison-bars";
   list.setAttribute("aria-label", `${{ litres: "Vand", energy: "Energi", cost: "Pris" }[metric]} pr. bade-ID`);
@@ -71,5 +86,8 @@ export function renderComparison(
     item.append(amount, track, label, note);
     list.append(item);
   }
-  container.replaceChildren(list);
+  const scroll = document.createElement("div");
+  scroll.className = "comparison-scroll";
+  scroll.append(list);
+  container.replaceChildren(axis, scroll);
 }
