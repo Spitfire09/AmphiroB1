@@ -27,7 +27,7 @@ The footer shows the build ID. Each production build gets a new ID; GitHub Pages
 ## What is implemented
 
 - Synthetic demo stream, responsive live dashboard, seven-day totals for records with known observation time.
-- Home-page comparison chart for litres, energy, or current-price DKK per shower ID, with all locally saved showers listed below. The list shows the first local import time separately from the shower's observation date; fetching a record again preserves its first import time. Unknown values, demo data, estimated energy, and partial prices are labelled; ID order is not a historical date.
+- Home-page comparison chart for litres, energy, or current-price DKK per shower ID, with all locally saved showers listed below. Water and price scales use round multiples of ten; energy uses smaller steps when needed. The list shows the first local import time separately from the shower's observation date; fetching a record again preserves its first import time. Unknown values, demo data, estimated energy, and partial prices are labelled; ID order is not a historical date.
 - IndexedDB storage, monotonic live updates, final-history precedence, configurable DKK water/energy prices.
 - Danish semicolon CSV and versioned JSON backup/restore.
 - Isolated, tested B1 protocol module with AES-128 block encryption via pinned `@noble/ciphers`; synthetic protocol tests only.

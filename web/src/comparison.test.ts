@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparisonPoints } from "./comparison";
+import { comparisonPoints, comparisonScale } from "./comparison";
 import type { Prices, Shower } from "./domain";
 
 const prices: Prices = { waterPerM3: 80, energyPerKwh: 2 };
@@ -24,6 +24,14 @@ const shower: Shower = {
 };
 
 describe("shower comparisons", () => {
+  it("uses round tens for water and price scales while retaining useful energy precision", () => {
+    expect(comparisonScale(83, "litres")).toEqual({ maximum: 90, step: 10, intervals: 9 });
+    expect(comparisonScale(0, "litres")).toEqual({ maximum: 10, step: 10, intervals: 1 });
+    expect(comparisonScale(245, "cost")).toEqual({ maximum: 270, step: 30, intervals: 9 });
+    expect(comparisonScale(0.5, "energy")).toEqual({ maximum: 0.5, step: 0.05, intervals: 10 });
+    expect(comparisonScale(0.0005, "energy")).toEqual({ maximum: 0.001, step: 0.001, intervals: 1 });
+  });
+
   it("includes every saved shower by ID without inventing dates or merging devices", () => {
     const showers = [
       shower,
